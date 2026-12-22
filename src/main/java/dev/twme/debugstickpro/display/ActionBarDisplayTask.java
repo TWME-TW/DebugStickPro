@@ -48,7 +48,7 @@ public class ActionBarDisplayTask implements Runnable {
             return;
         }
 
-        PlayerData playerData = PlayerDataManager.getOrCreatePlayerData(uuid);
+        PlayerData playerData = PlayerDataManager.getPermittedPlayerData(player);
 
         switch (playerData.getDebugStickMode()) {
             case CLASSIC:

@@ -8,8 +8,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import com.github.retrooper.packetevents.PacketEvents;
-
 import dev.twme.debugstickpro.blockdatautil.BlockDataSeparater;
 import dev.twme.debugstickpro.commands.MainCommand;
 import dev.twme.debugstickpro.commands.MainCommandTabComplete;
@@ -44,9 +42,9 @@ import dev.twme.debugstickpro.mode.freeze.FreezePersistence;
 import dev.twme.debugstickpro.playerdata.PlayerData;
 import dev.twme.debugstickpro.playerdata.PlayerDataManager;
 import dev.twme.debugstickpro.scheduler.PlatformScheduler;
+import dev.twme.debugstickpro.utils.CustomModelDataManager;
 import dev.twme.debugstickpro.utils.DebugStickItem;
 import dev.twme.debugstickpro.utils.Log;
-import io.github.retrooper.packetevents.factory.spigot.SpigotPacketEventsBuilder;
 import io.github.twme.virtualentities.VirtualEntities;
 import io.github.twme.virtualentities.VirtualEntityManager;
 
@@ -74,17 +72,6 @@ public final class DebugStickPro extends JavaPlugin {
     public static final int LANG_VERSION = 5;
 
     /**
-     * This method is called when the plugin is loaded
-     * It sets the PacketEvents API for Spigot
-     */
-    @Override
-    public void onLoad() {
-        PacketEvents.setAPI(SpigotPacketEventsBuilder.build(this));
-        //On Bukkit, calling this here is essential, hence the name "load"
-        PacketEvents.getAPI().load();
-    }
-
-    /**
      * This method is called when the plugin is enabled
      */
 
@@ -92,20 +79,20 @@ public final class DebugStickPro extends JavaPlugin {
     public void onEnable() {
         instance = this;
 
-        //Initialize!
-        PacketEvents.getAPI().init();
+        // The PacketEvents plugin owns the API lifecycle; loading, initializing or terminating the
+        // shared instance here would break it for every other plugin that depends on it.
         FreezePacketLayer.initialize();
         virtualEntityManager = VirtualEntities.create();
         FreezePersistence.initialize(this);
 
         boolean isCoreProtectLoaded = CoreProtectUtil.initCoreProtect();
         if (!isCoreProtectLoaded) {
-            Log.warning("CoreProtect is not loaded or is not compatible with this version of the plugin.");
+            Log.info("CoreProtect is not loaded or is not compatible; block changes will not be logged.");
         }
 
         boolean isPlaceholderAPILoaded = PlaceholderAPIUtil.initPlaceholderAPI();
         if (!isPlaceholderAPILoaded) {
-            Log.warning("PlaceholderAPI is not loaded or is not compatible with this version of the plugin.");
+            Log.info("PlaceholderAPI is not loaded; placeholders in messages will not be expanded.");
         }
 
         ConfigLoader.getInstance().load();
@@ -149,8 +136,6 @@ public final class DebugStickPro extends JavaPlugin {
             virtualEntityManager.close();
             virtualEntityManager = null;
         }
-        //Terminate the instance (clean up process)
-        PacketEvents.getAPI().terminate();
     }
 
     /*
@@ -169,6 +154,7 @@ public final class DebugStickPro extends JavaPlugin {
             ItemStack item = player.getInventory().getItemInMainHand();
 
             if (DebugStickItem.isDebugStickItem(item)) {
+                CustomModelDataManager.updatePlayerMode(player, item);
                 PlayerDataManager.addPlayerToDisplayList(playerUUID);
             }
         }

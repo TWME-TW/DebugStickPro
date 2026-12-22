@@ -25,6 +25,13 @@ public class ActionbarUtil {
         }
     }
 
+    /**
+     * Forgets a player that left the server.
+     */
+    public static void forget(UUID uuid) {
+        lastIsRemove.remove(uuid);
+    }
+
     public static void sendActionBar(Player player, String message) {
         TextUtil.sendActionBar(player, MINI_MESSAGE.deserialize(message));
         lastIsRemove.remove(player.getUniqueId());

@@ -22,7 +22,9 @@ public class CustomModelDataManager {
         ItemStack item = player.getInventory().getItemInMainHand();
         if(DebugStickItem.isDebugStickItem(item)) {
             ItemMeta itemMeta = item.getItemMeta();
-            itemMeta.setCustomModelData(getCustomModelData(newMode));
+            if (ConfigFile.DebugStickItem.CustomModelData.Enabled) {
+                itemMeta.setCustomModelData(getCustomModelData(newMode));
+            }
             itemMeta.getPersistentDataContainer().set(PersistentKeys.DEBUG_STICK_MODE, PersistentDataType.STRING, newMode.name());
             item.setItemMeta(itemMeta);
             player.getInventory().setItemInMainHand(item);
@@ -58,6 +60,10 @@ public class CustomModelDataManager {
         }
 
         DebugStickMode mode = DebugStickMode.valueOf(item.getItemMeta().getPersistentDataContainer().get(PersistentKeys.DEBUG_STICK_MODE, PersistentDataType.STRING));
+        if (!mode.isPermitted(player)) {
+            // The stick may come from a player with more permissions.
+            mode = DebugStickMode.CLASSIC;
+        }
         PlayerDataManager.getOrCreatePlayerData(player.getUniqueId()).setDebugStickMode(mode);
         return true;
     }

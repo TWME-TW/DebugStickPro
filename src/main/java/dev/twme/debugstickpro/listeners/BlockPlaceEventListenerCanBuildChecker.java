@@ -10,12 +10,14 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
-import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class BlockPlaceEventListenerCanBuildChecker implements Listener {
 
-    public static LinkedHashMap<Location, Boolean> locationCheck = new LinkedHashMap<>();
+    // Regions run in parallel on Folia.
+    private static final Map<Location, Boolean> locationCheck = new ConcurrentHashMap<>();
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onBlockPlace(BlockPlaceEvent event) {
@@ -28,16 +30,19 @@ public class BlockPlaceEventListenerCanBuildChecker implements Listener {
     public static boolean canBuild(Block block, UUID uuid) {
         Player player = Bukkit.getPlayer(uuid);
 
+        if (player == null) {
+            return false;
+        }
+
+        Boolean denied;
         locationCheck.put(block.getLocation(), false);
 
         BlockPlaceEvent blockPlaceEvent = new BlockPlaceEvent(block, block.getState(), block, player.getInventory().getItemInMainHand(), player, true, EquipmentSlot.HAND);
-        Bukkit.getPluginManager().callEvent(blockPlaceEvent);
-
-        if (locationCheck.get(block.getLocation())) {
-            locationCheck.remove(block.getLocation());
-            return false;
+        try {
+            Bukkit.getPluginManager().callEvent(blockPlaceEvent);
+        } finally {
+            denied = locationCheck.remove(block.getLocation());
         }
-        locationCheck.remove(block.getLocation());
-        return true;
+        return !Boolean.TRUE.equals(denied);
     }
 }

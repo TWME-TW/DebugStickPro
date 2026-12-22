@@ -37,7 +37,7 @@ public class RightClickListener implements Listener {
         }
 
         // In classic mode, don't cancel the event if the target block has no available SubBlockData
-        PlayerData playerData = PlayerDataManager.getOrCreatePlayerData(player.getUniqueId());
+        PlayerData playerData = PlayerDataManager.getPermittedPlayerData(player);
         if (playerData.getDebugStickMode() == DebugStickMode.CLASSIC) {
             if (targetBlock == null || BlockDataSeparater.separate(targetBlock, player.getUniqueId()).isEmpty()) {
                 return;
