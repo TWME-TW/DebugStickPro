@@ -68,6 +68,7 @@ public class Lang {
         public final static String AttachableDataName = "DataKeyName.AttachableDataName";
         public final static String BambooDataName = "DataKeyName.BambooDataName";
         public final static String BedDataName = "DataKeyName.BedDataName";
+        public final static String BedOccupiedDataName = "DataKeyName.BedOccupiedDataName";
         public final static String BeehiveDataName = "DataKeyName.BeehiveDataName";
         public final static String BellDataName = "DataKeyName.BellDataName";
         public final static String BigDripleafDataName = "DataKeyName.BigDripleafDataName";
@@ -112,6 +113,7 @@ public class Lang {
         public final static String HopperDataName = "DataKeyName.HopperDataName";
         public final static String JigsawDataName = "DataKeyName.JigsawDataName";
         public final static String JukeboxDataName = "DataKeyName.JukeboxDataName";
+        public final static String JukeboxPlaylistModeDataName = "DataKeyName.JukeboxPlaylistModeDataName";
         public final static String LeavesDistanceDataName = "DataKeyName.LeavesDistanceDataName";
         public final static String LeavesPersistentDataName = "DataKeyName.LeavesPersistentDataName";
         public final static String LectronDataName = "DataKeyName.LectronDataName";
@@ -183,6 +185,7 @@ public class Lang {
         public final static String TestBlockDataName = "DataKeyName.TestBlockDataName";
         public final static String TNTDataName = "DataKeyName.TNTDataName";
         public final static String TrialSpawnerDataName = "DataKeyName.TrialSpawnerDataName";
+        public final static String TrialSpawnerOminousDataName = "DataKeyName.TrialSpawnerOminousDataName";
         public final static String TripwireDataName = "DataKeyName.TripwireDataName";
         public final static String TurtleEggDataName = "DataKeyName.TurtleEggDataName";
         public final static String VaultStateDataName = "DataKeyName.VaultStateDataName";

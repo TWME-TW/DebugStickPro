@@ -10,10 +10,10 @@ import dev.twme.debugstickpro.utils.AutoCheckCanChangeUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
 import org.bukkit.block.Skull;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
-import org.bukkit.profile.PlayerTextures;
-import org.bukkit.profile.PlayerProfile;
 
 import java.util.List;
 import java.util.UUID;
@@ -37,53 +37,56 @@ public class CopyRightClick {
             return;
         }
 
-        // 正式開始進入
-
-        // 紀錄玩家操作
-        CoreProtectUtil.logBlockBreak(player.getName(), block.getLocation(), block.getBlockData());
-
-        if (block.getType() == Material.PLAYER_HEAD) {
-            if (block.getState() instanceof Skull) {
-                Skull skull = (Skull) block.getState();
-                if (playerData.getCopiedSkullBlockPlayerProfile() != null) {
-                    skull.setOwnerProfile(playerData.getCopiedSkullBlockPlayerProfile());
-                } else {
-                    if (skull.hasOwner()) {
-                        PlayerProfile playerProfile = skull.getOwnerProfile();
-                        PlayerTextures textures = playerProfile.getTextures();
-                        textures.clear();
-                        playerProfile.setTextures(textures);
-                        skull.setOwnerProfile(playerProfile);
-                    }
-                }
-                skull.update(true);
-            }
-        }
-
         List<SubBlockData> oldSubBlockDataList = BlockDataSeparater.separate(block, playerUUID);
         List<SubBlockData> newSubBlockDataList = playerData.getCopiedSubBlockData();
 
         CopyModeChangingBlockEvent copyModeChangingBlockEvent = new CopyModeChangingBlockEvent(playerUUID, block, oldSubBlockDataList, newSubBlockDataList);
         Bukkit.getPluginManager().callEvent(copyModeChangingBlockEvent);
 
-        if (event.isCancelled()) {
+        if (copyModeChangingBlockEvent.isCancelled()) {
             return;
         }
 
-        oldSubBlockDataList = copyModeChangingBlockEvent.getOldBlockData();
-        newSubBlockDataList = copyModeChangingBlockEvent.getNewBlockData();
-
-        for (SubBlockData subBlockData : oldSubBlockDataList) {
-            for (SubBlockData copiedSubBlockData : newSubBlockDataList) {
-                if (subBlockData.name().equals(copiedSubBlockData.name())) {
-                    block.setBlockData(copiedSubBlockData.copyTo(subBlockData.getBlockData()), false);
-                    block.getState().update();
-                    break;
-                }
-            }
+        BlockData oldBlockData = block.getBlockData();
+        BlockData newBlockData = applyCopiedData(
+                oldBlockData,
+                copyModeChangingBlockEvent.getOldBlockData(),
+                copyModeChangingBlockEvent.getNewBlockData()
+        );
+        boolean pasteProfile = block.getType() == Material.PLAYER_HEAD
+                && playerData.getCopiedSkullBlockPlayerProfile() != null;
+        if (newBlockData.equals(oldBlockData) && !pasteProfile) {
+            return;
         }
 
-        block.getState().update(true);
+        CoreProtectUtil.logBlockBreak(player.getName(), block.getLocation(), oldBlockData);
+        block.setBlockData(newBlockData, false);
+        BlockState state = block.getState();
+        if (pasteProfile && state instanceof Skull skull) {
+            skull.setOwnerProfile(playerData.getCopiedSkullBlockPlayerProfile());
+        }
+        state.update(true);
         CoreProtectUtil.logBlockPlace(player.getName(), block.getLocation(), block.getBlockData());
+    }
+
+    /**
+     * @return a copy of the target data with every copied property the target also has and accepts
+     */
+    static BlockData applyCopiedData(BlockData target, List<SubBlockData> targetProperties, List<SubBlockData> copiedProperties) {
+        BlockData result = target.clone();
+        for (SubBlockData targetProperty : targetProperties) {
+            for (SubBlockData copiedProperty : copiedProperties) {
+                if (!targetProperty.name().equals(copiedProperty.name())) {
+                    continue;
+                }
+                try {
+                    result = copiedProperty.copyTo(result);
+                } catch (IllegalArgumentException ignored) {
+                    // Blocks sharing a property can allow different values, e.g. an upward facing for a furnace.
+                }
+                break;
+            }
+        }
+        return result;
     }
 }

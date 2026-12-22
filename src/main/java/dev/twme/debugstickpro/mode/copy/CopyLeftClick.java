@@ -34,21 +34,13 @@ public class CopyLeftClick {
             return;
         }
 
-        if (Material.PLAYER_HEAD == block.getType()) {
-
-        }
-
         ArrayList<SubBlockData> subBlockDataList = BlockDataSeparater.separate(block, playerUUID);
         playerData.setCopiedSubBlockData(subBlockDataList);
 
-        if (block.getType() == Material.PLAYER_HEAD) {
-            if (block.getState() instanceof Skull) {
-                if (((Skull) block.getState()).hasOwner()) {
-                    playerData.setCopiedSkullBlockPlayerProfile(((Skull) block.getState()).getOwnerProfile());
-                }
-            }
-        } else {
-            playerData.removePlayerProfile();
+        // Forget the previous head first, so a head without an owner does not keep an older profile.
+        playerData.removePlayerProfile();
+        if (block.getType() == Material.PLAYER_HEAD && block.getState() instanceof Skull skull && skull.hasOwner()) {
+            playerData.setCopiedSkullBlockPlayerProfile(skull.getOwnerProfile());
         }
         PlayerDataManager.setPlayerData(playerUUID, playerData);
     }

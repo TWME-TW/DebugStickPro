@@ -97,11 +97,12 @@ public class BlockDataSeparater {
             blockDataList.removeIf(subBlockData -> !ConfigFile.BlockDataFilter.Whitelist.Whitelist.contains(subBlockData.name()));
         }
 
-        if (ConfigFile.BlockDataFilter.Blacklist.Enabled || ConfigFile.BlockDataFilter.Blacklist.Blacklist.contains("*")) {
+        if (ConfigFile.BlockDataFilter.Blacklist.Enabled) {
             boolean hasGlobalBypass = player != null && player.hasPermission("debugstickpro.bypassblacklist");
             if (!hasGlobalBypass) {
                 blockDataList.removeIf(subBlockData -> {
-                    if (!ConfigFile.BlockDataFilter.Blacklist.Blacklist.contains(subBlockData.name())) {
+                    if (!ConfigFile.BlockDataFilter.Blacklist.Blacklist.contains("*")
+                            && !ConfigFile.BlockDataFilter.Blacklist.Blacklist.contains(subBlockData.name())) {
                         return false;
                     }
 
@@ -153,8 +154,9 @@ public class BlockDataSeparater {
         }
 
         // when cached, use it
-        if (cache.containsKey(blockData.getMaterial())) {
-            return cloneForBlockData(cache.get(blockData.getMaterial()), blockData);
+        List<SubBlockData> cached = cache.get(blockData.getMaterial());
+        if (cached != null) {
+            return cloneForBlockData(cached, blockData);
         }
 
         // start separate !!
@@ -194,6 +196,10 @@ public class BlockDataSeparater {
         if (blockData instanceof Bed) {
             SubBlockData bedData = new BedData(blockData);
             blockDataList.add(bedData);
+            if (hasMethod(blockData, "setOccupied")) {
+                blockDataList.add(property(blockData, "BedOccupiedData", Lang.DataKeyName.BedOccupiedDataName,
+                        "isOccupied", "setOccupied"));
+            }
         }
 
         if (blockData instanceof Beehive) {
@@ -437,6 +443,11 @@ public class BlockDataSeparater {
         if (blockData instanceof Jukebox) {
             SubBlockData jukebox = new JukeboxData(blockData);
             blockDataList.add(jukebox);
+            // 26.4
+            if (hasMethod(blockData, "setPlaylistMode")) {
+                blockDataList.add(property(blockData, "JukeboxPlaylistModeData", Lang.DataKeyName.JukeboxPlaylistModeDataName,
+                        "isPlaylistMode", "setPlaylistMode"));
+            }
         }
 
         /* NOTE: Not Used
@@ -775,6 +786,10 @@ public class BlockDataSeparater {
         if (isBlockDataType(blockData, "org.bukkit.block.data.type.TrialSpawner")) {
             blockDataList.add(property(blockData, "TrialSpawnerData", Lang.DataKeyName.TrialSpawnerDataName,
                     "getTrialSpawnerState", "setTrialSpawnerState"));
+            if (hasMethod(blockData, "setOminous")) {
+                blockDataList.add(property(blockData, "TrialSpawnerOminousData", Lang.DataKeyName.TrialSpawnerOminousDataName,
+                        "isOminous", "setOminous"));
+            }
         }
         if (blockData instanceof Tripwire) {
             SubBlockData tripwire = new TripwireData(blockData);

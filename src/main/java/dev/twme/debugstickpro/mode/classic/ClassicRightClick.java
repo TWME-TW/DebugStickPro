@@ -1,6 +1,5 @@
 package dev.twme.debugstickpro.mode.classic;
 
-import dev.twme.debugstickpro.DebugStickPro;
 import dev.twme.debugstickpro.blockdatautil.BlockDataSeparater;
 import dev.twme.debugstickpro.blockdatautil.SubBlockData;
 import dev.twme.debugstickpro.events.ClassicModeBlockBlockDataChangingEvent;
@@ -43,11 +42,6 @@ public class ClassicRightClick {
             return;
         }
 
-        // 正式開始進入
-
-        // 紀錄玩家操作
-        CoreProtectUtil.logBlockBreak(player.getName(), block.getLocation(), block.getBlockData());
-
         if (playerData.getSelectedSubBlockDataType() == null) {
             playerData.setSelectedSubBlockDayaType(subBlockDataList.get(0).name());
         }
@@ -71,41 +65,24 @@ public class ClassicRightClick {
             selectedSubBlockData = subBlockDataList.get(0);
         }
 
-        if (player.isSneaking()) {
-            previousData(playerUUID, block, selectedSubBlockData);
-        } else {
-            nextData(playerUUID, block, selectedSubBlockData);
+        BlockData oldBlockData = block.getBlockData();
+        SubBlockData changedData = player.isSneaking()
+                ? selectedSubBlockData.previousData()
+                : selectedSubBlockData.nextData();
+
+        ClassicModeBlockBlockDataChangingEvent changingEvent = new ClassicModeBlockBlockDataChangingEvent(
+                playerUUID, block, block.getBlockData(), changedData.getBlockData());
+        Bukkit.getPluginManager().callEvent(changingEvent);
+        if (changingEvent.isCancelled()) {
+            return;
         }
 
+        CoreProtectUtil.logBlockBreak(player.getName(), block.getLocation(), oldBlockData);
+        block.setBlockData(changingEvent.getNewBlockData(), false);
         block.getState().update();
-
         CoreProtectUtil.logBlockPlace(player.getName(), block.getLocation(), block.getBlockData());
-    }
 
-    // TODO
-
-    private static void nextData(UUID playerUUID, Block block, SubBlockData subBlockData) {
-        BlockData oldBlockData = DebugStickPro.getInstance().getServer().createBlockData(block.getBlockData().getAsString());
-        BlockData newBlockData = subBlockData.nextData().getBlockData();
-        ClassicModeBlockBlockDataChangingEvent event = new ClassicModeBlockBlockDataChangingEvent(playerUUID, block, oldBlockData, newBlockData);
-        Bukkit.getPluginManager().callEvent(event);
-        if (event.isCancelled()) {
-            return;
-        }
-
-        block.setBlockData(event.getNewBlockData(), false);
-    }
-
-    private static void previousData(UUID playerUUID, Block block, SubBlockData subBlockData) {
-        BlockData oldBlockData = DebugStickPro.getInstance().getServer().createBlockData(block.getBlockData().getAsString());
-        BlockData newBlockData = subBlockData.previousData().getBlockData();
-        ClassicModeBlockBlockDataChangingEvent event = new ClassicModeBlockBlockDataChangingEvent(playerUUID, block, oldBlockData, newBlockData);
-        Bukkit.getPluginManager().callEvent(event);
-        if (event.isCancelled()) {
-            return;
-        }
-
-        block.setBlockData(event.getNewBlockData(), false);
+        callClassicModeChangedBlockEvent(playerUUID, block);
     }
 
     private static void callClassicModeChangedBlockEvent(UUID playerUUID, Block block) {

@@ -10,32 +10,26 @@ import static org.bukkit.Bukkit.getServer;
 
 public class CoreProtectUtil {
     private static CoreProtectAPI coreProtectAPI;
-    private static boolean isCoreProtectLoaded = true;
+    private static boolean isCoreProtectLoaded = false;
 
     public static boolean initCoreProtect() {
+        isCoreProtectLoaded = false;
         try {
-
             Plugin plugin = getServer().getPluginManager().getPlugin("CoreProtect");
-
-            // Check that CoreProtect is loaded
-            if (!(plugin instanceof CoreProtect)) {
-                isCoreProtectLoaded = false;
+            if (!(plugin instanceof CoreProtect coreProtect)) {
+                return false;
             }
 
-            // Check that the API is enabled
-            CoreProtectAPI CoreProtect = ((CoreProtect) plugin).getAPI();
-            if (!CoreProtect.isEnabled()) {
-                isCoreProtectLoaded = false;
+            CoreProtectAPI api = coreProtect.getAPI();
+            if (api == null || !api.isEnabled() || api.APIVersion() < 9) {
+                return false;
             }
 
-            // Check that a compatible version of the API is loaded
-            if (CoreProtect.APIVersion() < 9) {
-                isCoreProtectLoaded = false;
-            }
-            coreProtectAPI = CoreProtect;
-            return isCoreProtectLoaded;
-        } catch (NoClassDefFoundError e) {
-            isCoreProtectLoaded = false;
+            coreProtectAPI = api;
+            isCoreProtectLoaded = true;
+            return true;
+        } catch (LinkageError e) {
+            // CoreProtect is not installed, so its classes are missing.
             return false;
         }
     }

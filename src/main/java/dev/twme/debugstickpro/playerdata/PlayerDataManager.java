@@ -119,37 +119,7 @@ public class PlayerDataManager {
             return;
         }
 
-        PlayerData playerData = getOrCreatePlayerData(uuid);
-
-        ActionbarUtil.removeActionBar(uuid);
-        switch (playerData.getDebugStickMode()) {
-            case CLASSIC:
-                if (player.hasPermission("debugstickpro.mode.copy")) {
-                    if (modeChangeEventCancelled(uuid, DebugStickMode.CLASSIC, DebugStickMode.COPY)) {
-                        return;
-                    }
-                    CustomModelDataManager.updateItem(player, DebugStickMode.COPY);
-                    playerData.setDebugStickMode(DebugStickMode.COPY);
-                    break;
-                }
-            case COPY:
-                if (player.hasPermission("debugstickpro.mode.freeze")) {
-                    if (modeChangeEventCancelled(uuid, DebugStickMode.COPY, DebugStickMode.FREEZE)) {
-                        return;
-                    }
-                    CustomModelDataManager.updateItem(player, DebugStickMode.FREEZE);
-                    playerData.setDebugStickMode(DebugStickMode.FREEZE);
-                    break;
-                }
-            case FREEZE:
-                if (modeChangeEventCancelled(uuid, DebugStickMode.FREEZE, DebugStickMode.CLASSIC)) {
-                    return;
-                }
-            default:
-                CustomModelDataManager.updateItem(player, DebugStickMode.CLASSIC);
-                playerData.setDebugStickMode(DebugStickMode.CLASSIC);
-                break;
-        }
+        cycleDebugStickMode(player, 1);
     }
 
     /**
@@ -159,34 +129,46 @@ public class PlayerDataManager {
      */
     public static void previousDebugStickMode(UUID uuid) {
         Player player = Bukkit.getPlayer(uuid);
+        if (player != null) {
+            cycleDebugStickMode(player, -1);
+        }
+    }
+
+    private static void cycleDebugStickMode(Player player, int step) {
+        UUID uuid = player.getUniqueId();
         PlayerData playerData = getOrCreatePlayerData(uuid);
+        DebugStickMode previousMode = playerData.getDebugStickMode();
+        DebugStickMode[] modes = DebugStickMode.values();
+
+        DebugStickMode newMode = previousMode;
+        do {
+            newMode = modes[Math.floorMod(newMode.ordinal() + step, modes.length)];
+        } while (newMode != previousMode && !newMode.isPermitted(player));
+
+        if (newMode == previousMode) {
+            return;
+        }
 
         ActionbarUtil.removeActionBar(uuid);
-        switch (playerData.getDebugStickMode()) {
-            case CLASSIC:
-                if (player.hasPermission("debugstickpro.mode.freeze")) {
-                    if (modeChangeEventCancelled(uuid, DebugStickMode.CLASSIC, DebugStickMode.FREEZE)) {
-                        return;
-                    }
-                    playerData.setDebugStickMode(DebugStickMode.FREEZE);
-                    break;
-                }
-            case FREEZE:
-                if (player.hasPermission("debugstickpro.mode.copy")) {
-                    if (modeChangeEventCancelled(uuid, DebugStickMode.FREEZE, DebugStickMode.COPY)) {
-                        return;
-                    }
-                    playerData.setDebugStickMode(DebugStickMode.COPY);
-                    break;
-                }
-            case COPY:
-                if (modeChangeEventCancelled(uuid, DebugStickMode.COPY, DebugStickMode.CLASSIC)) {
-                    return;
-                }
-            default:
-                playerData.setDebugStickMode(DebugStickMode.CLASSIC);
-                break;
+        if (modeChangeEventCancelled(uuid, previousMode, newMode)) {
+            return;
         }
+        playerData.setDebugStickMode(newMode);
+        CustomModelDataManager.updateItem(player, newMode);
+    }
+
+    /**
+     * get the data of a player, falling back to classic mode when the permission of the current mode was revoked
+     *
+     * @param player player
+     * @return player data
+     */
+    public static PlayerData getPermittedPlayerData(Player player) {
+        PlayerData playerData = getOrCreatePlayerData(player.getUniqueId());
+        if (!playerData.getDebugStickMode().isPermitted(player)) {
+            playerData.setDebugStickMode(DebugStickMode.CLASSIC);
+        }
+        return playerData;
     }
 
     /**
@@ -212,7 +194,13 @@ public class PlayerDataManager {
      */
     public static void playerLeftClick(UUID uuid, Block targetBlock) {
 
-        PlayerData playerData = getOrCreatePlayerData(uuid);
+        Player player = Bukkit.getPlayer(uuid);
+        if (player == null) {
+            return;
+        }
+        PlayerData playerData = getPermittedPlayerData(player);
+        // The stick may have reached the main hand without a slot change, e.g. from the inventory screen.
+        addPlayerToDisplayList(uuid);
 
         switch (playerData.getDebugStickMode()) {
             case CLASSIC:
@@ -238,7 +226,13 @@ public class PlayerDataManager {
      */
     public static void playerRightClick(UUID uuid, Action action, Block targetBlock, Block clickedBlock, BlockFace clickedFace) {
 
-        PlayerData playerData = getOrCreatePlayerData(uuid);
+        Player player = Bukkit.getPlayer(uuid);
+        if (player == null) {
+            return;
+        }
+        PlayerData playerData = getPermittedPlayerData(player);
+        // The stick may have reached the main hand without a slot change, e.g. from the inventory screen.
+        addPlayerToDisplayList(uuid);
 
         switch (playerData.getDebugStickMode()) {
             case CLASSIC:

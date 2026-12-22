@@ -178,6 +178,41 @@ async function exerciseFreezeLifecycle(target, expectedBlockName) {
   )
 }
 
+async function setBlock(position, state) {
+  bot.chat(`/setblock ${position.x} ${position.y} ${position.z} minecraft:${state}`)
+  const name = state.split('[')[0]
+  const block = await waitFor(() => {
+    const current = bot.blockAt(position)
+    return current?.name === name ? current : null
+  }, `${state} block`)
+  await bot.waitForTicks(5)
+  return block
+}
+
+async function waitForMessageAfter(offset, pattern, description) {
+  await waitFor(() => messages.slice(offset).some(message => pattern.test(message)), description)
+}
+
+// Pasting onto a block must keep every copied property, and skip values the target does not allow.
+async function exerciseCopyMode(position) {
+  const messageOffset = messages.length
+  bot.chat('/dsp mode copy')
+  await waitForMessageAfter(messageOffset, /copy|複製/i, 'copy mode confirmation')
+  await bot.lookAt(position.offset(0.5, 0.5, 0.5), true)
+
+  await leftClickBlock(await setBlock(position, 'note_block[note=7,powered=true]'))
+  await setBlock(position, 'stone')
+  await rightClickBlock(await setBlock(position, 'note_block[note=0,powered=false]'))
+  await waitFor(() => Number(blockProperty(position, 'note')) === 7, 'pasted note')
+  assert.equal(blockProperty(position, 'powered'), true, 'every copied property must be pasted')
+
+  await leftClickBlock(await setBlock(position, 'barrel[facing=up,open=true]'))
+  await setBlock(position, 'stone')
+  await rightClickBlock(await setBlock(position, 'oak_trapdoor[facing=north,open=false]'))
+  await waitFor(() => blockProperty(position, 'open') === true, 'compatible property next to an incompatible one')
+  assert.equal(blockProperty(position, 'facing'), 'north', 'a facing the target does not allow must be skipped')
+}
+
 try {
   await new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error('Timed out waiting for Mineflayer spawn')), timeoutMs)
@@ -244,6 +279,8 @@ try {
     'Classic mode must light a candle without sneaking'
   )
 
+  await exerciseCopyMode(targetPosition)
+
   bot.chat('/dsp mode freeze')
   await waitFor(
     () => messages.some(message => /freeze|凍結/i.test(message)),
@@ -276,6 +313,7 @@ try {
     locale: 'zh_TW',
     command: true,
     candleWithoutSneaking: true,
+    copyMode: true,
     miniMessageItem: debugStick.customName?.toString() ?? debugStick.displayName,
     outline: 'item_display',
     fakeFrozenBlock: true,

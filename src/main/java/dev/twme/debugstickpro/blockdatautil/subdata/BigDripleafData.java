@@ -26,35 +26,18 @@ public class BigDripleafData extends SubBlockData {
 
     @Override
     public SubBlockData nextData() {
-        BigDripleaf bigDripleaf = ((BigDripleaf) blockData);
-
-        if (bigDripleaf.getTilt() == BigDripleaf.Tilt.FULL) {
-            bigDripleaf.setTilt(BigDripleaf.Tilt.NONE);
-        } else if (bigDripleaf.getTilt() == BigDripleaf.Tilt.NONE) {
-            bigDripleaf.setTilt(BigDripleaf.Tilt.PARTIAL);
-        } else if (bigDripleaf.getTilt() == BigDripleaf.Tilt.PARTIAL) {
-            bigDripleaf.setTilt(BigDripleaf.Tilt.UNSTABLE);
-        } else {
-            bigDripleaf.setTilt(BigDripleaf.Tilt.UNSTABLE);
-        }
-        this.tilt = bigDripleaf.getTilt();
-        return this;
+        return move(1);
     }
 
     @Override
     public SubBlockData previousData() {
-        BigDripleaf bigDripleaf = ((BigDripleaf) blockData);
+        return move(-1);
+    }
 
-        if (bigDripleaf.getTilt() == BigDripleaf.Tilt.UNSTABLE) {
-            bigDripleaf.setTilt(BigDripleaf.Tilt.PARTIAL);
-        } else if (bigDripleaf.getTilt() == BigDripleaf.Tilt.PARTIAL) {
-            bigDripleaf.setTilt(BigDripleaf.Tilt.NONE);
-        } else if (bigDripleaf.getTilt() == BigDripleaf.Tilt.NONE) {
-            bigDripleaf.setTilt(BigDripleaf.Tilt.FULL);
-        } else {
-            bigDripleaf.setTilt(BigDripleaf.Tilt.FULL);
-        }
-        this.tilt = bigDripleaf.getTilt();
+    private SubBlockData move(int offset) {
+        BigDripleaf.Tilt[] tilts = BigDripleaf.Tilt.values();
+        tilt = tilts[Math.floorMod(tilt.ordinal() + offset, tilts.length)];
+        ((BigDripleaf) blockData).setTilt(tilt);
         return this;
     }
 

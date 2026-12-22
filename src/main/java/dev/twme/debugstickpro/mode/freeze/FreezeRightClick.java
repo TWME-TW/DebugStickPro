@@ -26,6 +26,13 @@ public class FreezeRightClick {
 
     private static final Map<UUID, Long> lastBlockInteraction = new ConcurrentHashMap<>();
 
+    /**
+     * Forgets a player that left the server.
+     */
+    public static void forget(UUID playerUUID) {
+        lastBlockInteraction.remove(playerUUID);
+    }
+
     public static void onRightClick(UUID playerUUID, Action action, Block clickedBlock) {
 
         Player player = Bukkit.getPlayer(playerUUID);

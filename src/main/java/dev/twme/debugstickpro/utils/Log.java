@@ -11,14 +11,14 @@ public final class Log {
     private static final String prefix = "[DebugStickPro] ";
 
     public static void info(String message) {
-        DebugStickPro.getInstance().getLogger().info(prefix + message);
+        DebugStickPro.getInstance().getLogger().info(message);
     }
 
     public static void warning(String message) {
         if (warnCooldown.containsKey(message) && warnCooldown.get(message) + 10 * 1000 > System.currentTimeMillis()) {
             return;
         }
-        DebugStickPro.getInstance().getLogger().warning(prefix + message);
+        DebugStickPro.getInstance().getLogger().warning(message);
         warnCooldown.put(message, System.currentTimeMillis());
     }
 

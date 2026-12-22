@@ -55,7 +55,7 @@ public class ModeCommand {
             return true;
         }
 
-        if (!hasModePermission(player, newMode)) {
+        if (!newMode.isPermitted(player)) {
             Component parsed = mm.deserialize(I18n.string(playerUUID, Lang.CommandsMessages.NoPermission));
             TextUtil.send(player, parsed);
             return true;
@@ -88,14 +88,6 @@ public class ModeCommand {
             case "copy" -> DebugStickMode.COPY;
             case "freeze" -> DebugStickMode.FREEZE;
             default -> null;
-        };
-    }
-
-    private static boolean hasModePermission(Player player, DebugStickMode mode) {
-        return switch (mode) {
-            case CLASSIC -> true;
-            case COPY -> player.hasPermission("debugstickpro.mode.copy");
-            case FREEZE -> player.hasPermission("debugstickpro.mode.freeze");
         };
     }
 

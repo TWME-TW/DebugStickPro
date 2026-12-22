@@ -31,15 +31,17 @@ public class FaceAttachableData extends SubBlockData {
 
     @Override
     public SubBlockData nextData() {
-        FaceAttachable.AttachedFace attachedFace = ((FaceAttachable) blockData).getAttachedFace();
-        this.attachedFace = faces.get((faces.indexOf(attachedFace) + 1) % faces.size());
-        return this;
+        return move(1);
     }
 
     @Override
     public SubBlockData previousData() {
-        FaceAttachable.AttachedFace attachedFace = ((FaceAttachable) blockData).getAttachedFace();
-        this.attachedFace = faces.get((faces.indexOf(attachedFace) - 1 + faces.size()) % faces.size());
+        return move(-1);
+    }
+
+    private SubBlockData move(int offset) {
+        attachedFace = faces.get(Math.floorMod(faces.indexOf(attachedFace) + offset, faces.size()));
+        ((FaceAttachable) blockData).setAttachedFace(attachedFace);
         return this;
     }
 

@@ -3,15 +3,16 @@ package dev.twme.debugstickpro.localization;
 import dev.twme.debugstickpro.config.ConfigFile;
 import dev.twme.debugstickpro.utils.Log;
 
-import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class LangFileManager {
 
     /**
      * This is the map of the language file
      */
-    private static final HashMap<String, LangFileReader> langFile = new HashMap<>();
+    private static final Map<String, LangFileReader> langFile = new ConcurrentHashMap<>();
 
     /**
      * Initialization of the language files
@@ -23,8 +24,10 @@ public class LangFileManager {
             addLang(langFile);
         }
 
-        if (langFile.isEmpty()) {
-            addLang(Objects.requireNonNullElse(ConfigFile.Language.DefaultLanguage, "en_US"));
+        // Every other locale falls back to the default language, so it is needed even when it is not listed.
+        addLang(Objects.requireNonNullElse(ConfigFile.Language.DefaultLanguage, "en_US"));
+        if (!langFile.containsKey(ConfigFile.Language.DefaultLanguage)) {
+            addLang("en_US");
         }
     }
 

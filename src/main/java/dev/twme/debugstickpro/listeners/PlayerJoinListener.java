@@ -4,6 +4,7 @@ import dev.twme.debugstickpro.localization.PlayerLanguageManager;
 import dev.twme.debugstickpro.localization.PlayerLocaleResolver;
 import dev.twme.debugstickpro.playerdata.PlayerData;
 import dev.twme.debugstickpro.playerdata.PlayerDataManager;
+import dev.twme.debugstickpro.utils.CustomModelDataManager;
 import dev.twme.debugstickpro.utils.DebugStickItem;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -29,6 +30,7 @@ public class PlayerJoinListener implements Listener {
         ItemStack item = player.getInventory().getItemInMainHand();
 
         if (DebugStickItem.isDebugStickItem(item)) {
+            CustomModelDataManager.updatePlayerMode(player, item);
             PlayerDataManager.addPlayerToDisplayList(playerUUID);
         }
     }

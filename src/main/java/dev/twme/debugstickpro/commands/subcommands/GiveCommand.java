@@ -2,8 +2,6 @@ package dev.twme.debugstickpro.commands.subcommands;
 
 import dev.twme.debugstickpro.localization.I18n;
 import dev.twme.debugstickpro.localization.Lang;
-import dev.twme.debugstickpro.playerdata.PlayerDataManager;
-import dev.twme.debugstickpro.utils.CustomModelDataManager;
 import dev.twme.debugstickpro.utils.DebugStickItem;
 import dev.twme.debugstickpro.utils.TextUtil;
 import net.kyori.adventure.text.Component;
@@ -25,13 +23,10 @@ public class GiveCommand {
 
         // Directly give the player a debug stick
         if (args.length == 1) {
-            player.getInventory().addItem(DebugStickItem.getDebugStickItem());
+            DebugStickItem.give(player);
 
             Component parsed = mm.deserialize(I18n.string(playerUUID, Lang.CommandsMessages.Give.Success).replace("%player%", player.getName()));
             TextUtil.send(player, parsed);
-            if (DebugStickItem.checkPlayer(player)) {
-                PlayerDataManager.addPlayerToDisplayList(player.getUniqueId());
-            }
             return true;
         }
 
@@ -49,14 +44,9 @@ public class GiveCommand {
         }
 
         // Give another player a debug stick
-        onlinePlayer.getInventory().addItem(DebugStickItem.getDebugStickItem());
-        CustomModelDataManager.updatePlayerMode(onlinePlayer);
+        DebugStickItem.give(onlinePlayer);
         Component parsed = mm.deserialize(I18n.string(playerUUID, Lang.CommandsMessages.Give.Success).replace("%player%", onlinePlayer.getName()));
         TextUtil.send(player, parsed);
-
-        if (DebugStickItem.checkPlayer(onlinePlayer)) {
-            PlayerDataManager.addPlayerToDisplayList(onlinePlayer.getUniqueId());
-        }
 
         return true;
     }

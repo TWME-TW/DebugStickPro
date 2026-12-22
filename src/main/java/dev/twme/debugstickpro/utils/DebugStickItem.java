@@ -1,7 +1,10 @@
 package dev.twme.debugstickpro.utils;
 
+import dev.twme.debugstickpro.DebugStickPro;
 import dev.twme.debugstickpro.config.ConfigFile;
 import dev.twme.debugstickpro.playerdata.DebugStickMode;
+import dev.twme.debugstickpro.playerdata.PlayerDataManager;
+import dev.twme.debugstickpro.scheduler.PlatformScheduler;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -28,6 +31,22 @@ public final class DebugStickItem {
     public static boolean checkPlayer(Player player) {
         ItemStack item = player.getInventory().getItemInMainHand();
         return isDebugStickItem(item);
+    }
+
+    /**
+     * Gives a player a Debug Stick, dropping it at their feet when their inventory is full.
+     */
+    public static void give(Player player) {
+        // On Folia the target may be ticked by another region than the command sender.
+        PlatformScheduler.runForPlayer(DebugStickPro.getInstance(), player, () -> {
+            for (ItemStack leftover : player.getInventory().addItem(getDebugStickItem()).values()) {
+                player.getWorld().dropItem(player.getLocation(), leftover);
+            }
+            if (player.hasPermission("debugstickpro.use") && checkPlayer(player)) {
+                CustomModelDataManager.updatePlayerMode(player);
+                PlayerDataManager.addPlayerToDisplayList(player.getUniqueId());
+            }
+        });
     }
 
     public static ItemStack getDebugStickItem() {

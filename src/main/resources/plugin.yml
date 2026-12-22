@@ -18,7 +18,7 @@ commands:
     aliases:
       - dsp
       - debugstickpro
-    usage: /<command> [help|reload|give] (player)
+    usage: /<command> [help|give|mode|reload] [player|mode]
     permission-message: You don't have permission to use this command.
     default: op
 

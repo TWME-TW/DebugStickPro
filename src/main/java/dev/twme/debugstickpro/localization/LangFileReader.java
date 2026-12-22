@@ -9,14 +9,17 @@ import java.io.File;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class LangFileReader {
     private File file;
     private YamlConfiguration langFile;
     private int langFileVersion;
     private final String locale;
+    private boolean writable = true;
 
 
     // cache for lang file
@@ -24,8 +27,8 @@ public class LangFileReader {
     /**
      * This is the cache of the language file
      */
-    private static final HashMap<String, String> cache = new HashMap<>();
-    private static final HashMap<String, String> optionalStringCache = new HashMap<>();
+    private static final Map<String, String> cache = new ConcurrentHashMap<>();
+    private static final Map<String, Optional<String>> optionalStringCache = new ConcurrentHashMap<>();
 
     /**
      * Clear the cache of the language file
@@ -62,7 +65,10 @@ public class LangFileReader {
         try {
             this.langFile.load(file);
         } catch (Exception e) {
-            Log.warning(e.getMessage());
+            // Never write to an unreadable file, or one YAML typo would discard the whole translation.
+            writable = false;
+            this.langFile = new YamlConfiguration();
+            Log.warning("Could not read " + locale + ".yml, so bundled messages are used until it is fixed: " + e.getMessage());
         }
 
         YamlConfiguration defaults = loadDefaults();
@@ -75,7 +81,7 @@ public class LangFileReader {
         }
         langFileVersion = this.langFile.getInt(Lang.LangFileVersion);
 
-        if (changed) {
+        if (changed && writable) {
             Log.info("Updated " + locale + ".yml with missing default values.");
             save();
         }
@@ -120,8 +126,9 @@ public class LangFileReader {
     public String getString(String key) {
 
         String cacheKey = cacheKey(key);
-        if (cache.containsKey(cacheKey)) {
-            return cache.get(cacheKey);
+        String cached = cache.get(cacheKey);
+        if (cached != null) {
+            return cached;
         }
 
         String value;
@@ -153,13 +160,9 @@ public class LangFileReader {
      */
     public String getOptionalString(String key) {
         String cacheKey = cacheKey(key);
-        if (optionalStringCache.containsKey(cacheKey)) {
-            return optionalStringCache.get(cacheKey);
-        }
-
-        String value = this.langFile.getString(key);
-        optionalStringCache.put(cacheKey, value);
-        return value;
+        return optionalStringCache
+                .computeIfAbsent(cacheKey, ignored -> Optional.ofNullable(this.langFile.getString(key)))
+                .orElse(null);
     }
 
     /**
@@ -208,6 +211,9 @@ public class LangFileReader {
      * Save the language file
      */
     public void save() {
+        if (!writable) {
+            return;
+        }
         try {
             this.langFile.save(file);
         } catch (Exception e) {

@@ -26,7 +26,7 @@ public class CakeData extends SubBlockData {
     @Override
     public SubBlockData nextData() {
         Cake cake = ((Cake) blockData);
-        if (cake.getBites() >= (cake.getMaximumBites() - 1)) {
+        if (cake.getBites() >= cake.getMaximumBites()) {
             cake.setBites(0);
         } else {
             cake.setBites(cake.getBites() + 1);

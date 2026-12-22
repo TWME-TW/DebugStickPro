@@ -21,6 +21,7 @@ public class ConfigLoader {
     private final static ConfigLoader instance = new ConfigLoader();
     private File file;
     private YamlConfiguration config;
+    private boolean writable;
 
     private ConfigLoader() {
     }
@@ -32,14 +33,24 @@ public class ConfigLoader {
             DebugStickPro.getInstance().saveResource("config.yml", false);
         }
 
-        config = new YamlConfiguration();
-        config.options().parseComments(true);
+        YamlConfiguration loaded = new YamlConfiguration();
+        loaded.options().parseComments(true);
 
+        writable = true;
         try {
-            config.load(file);
+            loaded.load(file);
         } catch (Exception e) {
-            Log.warning(e.getMessage());
+            // Never write to an unreadable file, or one YAML typo would replace every setting with its default.
+            writable = false;
+            boolean reloading = config != null;
+            Log.warning("Could not read config.yml, so " + (reloading ? "the previous settings stay active" : "default settings are used")
+                    + ". Fix the file and run /dsp reload: " + e.getMessage());
+            if (reloading) {
+                return;
+            }
+            loaded = new YamlConfiguration();
         }
+        config = loaded;
 
         YamlConfiguration defaults = loadDefaults();
         boolean changed = defaults != null && YamlDefaultMerger.addMissingValues(config, defaults);
@@ -51,7 +62,7 @@ public class ConfigLoader {
         }
         ConfigFile.ConfigVersion = config.getInt("ConfigVersion");
 
-        if (changed) {
+        if (changed && writable) {
             Log.info("Updated config.yml with missing default values.");
             save();
         }
@@ -80,12 +91,12 @@ public class ConfigLoader {
 
         ConfigFile.Language.LangFiles.clear();
         ConfigFile.Language.LangFiles.addAll(config.getStringList("Language.LangFiles"));
-        ConfigFile.Language.DefaultLanguage = config.getString("Language.DefaultLanguage");
+        ConfigFile.Language.DefaultLanguage = config.getString("Language.DefaultLanguage", "en_US");
 
         ConfigFile.ActionBarDisplay.AutoToCenter = config.getBoolean("ActionBarDisplay.AutoToCenter");
         ConfigFile.ActionBarDisplay.UpdateInterval = config.getLong("ActionBarDisplay.UpdateInterval");
 
-        ConfigFile.DebugStickItem.Material = Material.valueOf(config.getString("DebugStickItem.Material"));
+        ConfigFile.DebugStickItem.Material = readStickMaterial(config.getString("DebugStickItem.Material"));
         ConfigFile.DebugStickItem.DisplayName = config.getString("DebugStickItem.DisplayName");
 
         MiniMessage mm = MiniMessage.miniMessage();
@@ -124,7 +135,19 @@ public class ConfigLoader {
 
     }
 
+    private static Material readStickMaterial(String name) {
+        Material material = name == null ? null : Material.matchMaterial(name);
+        if (material == null || material.isAir() || !material.isItem()) {
+            Log.warning("DebugStickItem.Material is not a valid item: " + name + ". Using BLAZE_ROD instead.");
+            return Material.BLAZE_ROD;
+        }
+        return material;
+    }
+
     public void save() {
+        if (!writable) {
+            return;
+        }
         try {
             config.save(file);
         } catch (Exception e) {

@@ -5,7 +5,12 @@ readonly PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly PLATFORM="${DSP_E2E_PLATFORM:-paper}"
 readonly MINECRAFT_VERSION="${DSP_E2E_VERSION:-1.19.4}"
 readonly TEST_MODE="${DSP_E2E_MODE:-mineflayer}"
-readonly MINEFLAYER_VERSION="${DSP_MINEFLAYER_VERSION:-${MINECRAFT_VERSION}}"
+# "via" lets Mineflayer join servers newer than it supports through ViaVersion and ViaBackwards.
+if [[ "${TEST_MODE}" == "via" ]]; then
+  readonly MINEFLAYER_VERSION="${DSP_MINEFLAYER_VERSION:-1.20.6}"
+else
+  readonly MINEFLAYER_VERSION="${DSP_MINEFLAYER_VERSION:-${MINECRAFT_VERSION}}"
+fi
 readonly JAVA_COMMAND="${DSP_E2E_JAVA:-java}"
 readonly USERNAME="DSPTest"
 readonly PORT="${DSP_E2E_PORT:-$(node -e 'const net=require("net");const server=net.createServer();server.listen(0,"127.0.0.1",()=>{console.log(server.address().port);server.close()})')}"
@@ -13,9 +18,10 @@ readonly TEMP_DIR="$(mktemp -d)"
 readonly SERVER_DIR="${TEMP_DIR}/server"
 readonly CACHE_DIR="${DSP_E2E_CACHE:-${HOME}/.cache/debugstickpro-e2e}"
 readonly SERVER_JAR="${DSP_E2E_SERVER_JAR:-${CACHE_DIR}/${PLATFORM}-${MINECRAFT_VERSION}.jar}"
-readonly PACKETEVENTS_JAR="${CACHE_DIR}/packetevents-spigot-2.14.0.jar"
-readonly PACKETEVENTS_URL="https://github.com/retrooper/packetevents/releases/download/v2.14.0/packetevents-spigot-2.14.0.jar"
-readonly PACKETEVENTS_SHA256="060087c58ec268eae7dd0eb1f17ac3bea1eaadda1693414141ff64e506091bd7"
+readonly PACKETEVENTS_JAR="${CACHE_DIR}/packetevents-spigot-2.15.1.jar"
+readonly PACKETEVENTS_URL="https://github.com/retrooper/packetevents/releases/download/v2.15.1/packetevents-spigot-2.15.1.jar"
+readonly PACKETEVENTS_SHA256="7574f06ce5bbe2fc6c342c220465eeba4bae95b1aa9765d7ae2c636f370ddd53"
+readonly VIA_VERSION="5.13.2"
 SERVER_PID=""
 
 cleanup() {
@@ -36,8 +42,8 @@ if [[ "${PLATFORM}" != "paper" && "${PLATFORM}" != "folia" && "${PLATFORM}" != "
   echo "DSP_E2E_PLATFORM must be paper, folia, or spigot" >&2
   exit 2
 fi
-if [[ "${TEST_MODE}" != "mineflayer" && "${TEST_MODE}" != "startup" ]]; then
-  echo "DSP_E2E_MODE must be mineflayer or startup" >&2
+if [[ "${TEST_MODE}" != "mineflayer" && "${TEST_MODE}" != "via" && "${TEST_MODE}" != "startup" ]]; then
+  echo "DSP_E2E_MODE must be mineflayer, via, or startup" >&2
   exit 2
 fi
 
@@ -58,10 +64,25 @@ else
   echo "${server_sha256}  ${SERVER_JAR}" | sha256sum --check --status
 fi
 
-if [[ ! -f "${PACKETEVENTS_JAR}" ]] || ! echo "${PACKETEVENTS_SHA256}  ${PACKETEVENTS_JAR}" | sha256sum --check --status; then
-  curl --fail --silent --show-error --location "${PACKETEVENTS_URL}" --output "${PACKETEVENTS_JAR}"
+download_verified() {
+  local url="$1" sha256="$2" output="$3"
+  if [[ ! -f "${output}" ]] || ! echo "${sha256}  ${output}" | sha256sum --check --status; then
+    curl --fail --silent --show-error --location "${url}" --output "${output}"
+  fi
+  echo "${sha256}  ${output}" | sha256sum --check --status
+}
+
+download_verified "${PACKETEVENTS_URL}" "${PACKETEVENTS_SHA256}" "${PACKETEVENTS_JAR}"
+if [[ "${TEST_MODE}" == "via" ]]; then
+  download_verified \
+    "https://github.com/ViaVersion/ViaVersion/releases/download/${VIA_VERSION}/ViaVersion-${VIA_VERSION}.jar" \
+    "89272f936bc2248a0329a35962f1d8ef56ce0fb4f1bab203ecb6145502f4dc00" \
+    "${CACHE_DIR}/ViaVersion-${VIA_VERSION}.jar"
+  download_verified \
+    "https://github.com/ViaVersion/ViaBackwards/releases/download/${VIA_VERSION}/ViaBackwards-${VIA_VERSION}.jar" \
+    "5fa205c1fc9d2c87553bae9ef6f97a1519f4c17c71b5438ae58a46ac0e600dc0" \
+    "${CACHE_DIR}/ViaBackwards-${VIA_VERSION}.jar"
 fi
-echo "${PACKETEVENTS_SHA256}  ${PACKETEVENTS_JAR}" | sha256sum --check --status
 
 find_plugin_jars() {
   find "${PROJECT_DIR}/target" -maxdepth 1 -type f \
@@ -83,6 +104,9 @@ readonly PLUGIN_JAR="${plugin_jars[0]}"
 cp "${SERVER_JAR}" "${SERVER_DIR}/server.jar"
 cp "${PACKETEVENTS_JAR}" "${SERVER_DIR}/plugins/packetevents.jar"
 cp "${PLUGIN_JAR}" "${SERVER_DIR}/plugins/DebugStickPro.jar"
+if [[ "${TEST_MODE}" == "via" ]]; then
+  cp "${CACHE_DIR}/ViaVersion-${VIA_VERSION}.jar" "${CACHE_DIR}/ViaBackwards-${VIA_VERSION}.jar" "${SERVER_DIR}/plugins/"
+fi
 
 printf 'eula=true\n' >"${SERVER_DIR}/eula.txt"
 printf '%s\n' \
@@ -139,7 +163,7 @@ if ! grep -q 'Enabling DebugStickPro' "${SERVER_DIR}/server.log" || \
   exit 1
 fi
 
-if [[ "${TEST_MODE}" == "mineflayer" ]]; then
+if [[ "${TEST_MODE}" != "startup" ]]; then
   (
     flock 9
     if ! node -e "require.resolve('mineflayer', { paths: ['${PROJECT_DIR}/integration/mineflayer'] })" >/dev/null 2>&1; then
@@ -151,6 +175,12 @@ if [[ "${TEST_MODE}" == "mineflayer" ]]; then
     tail -240 "${SERVER_DIR}/server.log" >&2
     exit 1
   fi
+fi
+
+if grep -Eq '(Could not pass event .*|Unhandled exception executing .*|generated an exception.*)DebugStickPro|at (DebugStickPro[^ ]*jar//)?dev\.twme\.debugstickpro\.' "${SERVER_DIR}/server.log"; then
+  tail -200 "${SERVER_DIR}/server.log" >&2
+  echo "DebugStickPro threw an exception" >&2
+  exit 1
 fi
 
 if grep -Eq 'ThreadedRegionizer.*(ERROR|WARN)|not owned by current region|IllegalStateException:.*region' "${SERVER_DIR}/server.log"; then
