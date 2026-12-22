@@ -193,6 +193,14 @@ async function waitForMessageAfter(offset, pattern, description) {
   await waitFor(() => messages.slice(offset).some(message => pattern.test(message)), description)
 }
 
+async function serverBlockMatches(position, state) {
+  const offset = messages.length
+  bot.chat(`/execute if block ${position.x} ${position.y} ${position.z} minecraft:${state}`)
+  const reply = await waitFor(() => messages.slice(offset).find(message => /Test (passed|failed)/.test(message)),
+    `server state of ${state}`)
+  return reply.includes('passed')
+}
+
 // Pasting onto a block must keep every copied property, and skip values the target does not allow.
 async function exerciseCopyMode(position) {
   const messageOffset = messages.length
@@ -200,11 +208,20 @@ async function exerciseCopyMode(position) {
   await waitForMessageAfter(messageOffset, /copy|複製/i, 'copy mode confirmation')
   await bot.lookAt(position.offset(0.5, 0.5, 0.5), true)
 
-  await leftClickBlock(await setBlock(position, 'note_block[note=7,powered=true]'))
+  const updates = []
+  const recordUpdate = (_, block) => updates.push(`${block.name}${JSON.stringify(block.getProperties())}`)
+  bot.on(`blockUpdate:${position}`, recordUpdate)
+  const source = await setBlock(position, 'note_block[note=7,powered=true]')
+  const sourceIntact = await serverBlockMatches(position, 'note_block[note=7,powered=true]')
+  await leftClickBlock(source)
   await setBlock(position, 'stone')
   await rightClickBlock(await setBlock(position, 'note_block[note=0,powered=false]'))
   await waitFor(() => Number(blockProperty(position, 'note')) === 7, 'pasted note')
-  assert.equal(blockProperty(position, 'powered'), true, 'every copied property must be pasted')
+  const powered = blockProperty(position, 'powered')
+  const pasteIntact = await serverBlockMatches(position, 'note_block[note=7,powered=true]')
+  bot.removeListener(`blockUpdate:${position}`, recordUpdate)
+  assert.ok(powered === true && pasteIntact, 'every copied property must be pasted: ' +
+    JSON.stringify({ powered, sourceIntact, pasteIntact, updates }))
 
   await leftClickBlock(await setBlock(position, 'barrel[facing=up,open=true]'))
   await setBlock(position, 'stone')
